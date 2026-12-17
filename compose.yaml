@@ -1,0 +1,16 @@
+name: rutgon
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    env_file: .env.compose
+    # Chỉ mở cho máy của bạn. Cổng 5432 đã bị chiếm thì đặt POSTGRES_HOST_PORT (ví dụ 55432)
+    # và sửa cổng trong DATABASE_URL của api/.env cho khớp.
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"]
+    # PostgreSQL 18 đặt PGDATA=/var/lib/postgresql/18/docker, nên mount vào /var/lib/postgresql.
+    volumes: [pg-data:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+volumes:
+  pg-data:
