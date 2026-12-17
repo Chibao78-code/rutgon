@@ -9,7 +9,14 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       // Các file này chạy với PostgreSQL thật hoặc là điểm khởi động process.
       // Integration test (make test-integration) kiểm chúng, unit test thì không. Lý do ở test/README.md.
-      exclude: ["src/server.ts", "src/cli/**", "src/migrate.ts", "src/links/pg-store.ts"],
+      exclude: [
+        "src/server.ts",
+        "src/healthcheck.ts",
+        "src/smoke/run.ts",
+        "src/cli/**",
+        "src/migrate.ts",
+        "src/links/pg-store.ts",
+      ],
       reporter: ["text", "html"],
       thresholds: { lines: 80 },
     },

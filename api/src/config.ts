@@ -7,10 +7,16 @@ export interface Config {
   adminToken: string;
   rateLimitMax: number;
   trustProxyHops: number;
+  appEnv: string;
+  appVersion: string;
+  shutdownTimeoutMs: number;
 }
 
 // Phần cấu hình buildApp cần. server.ts truyền cả Config, test chỉ cần các trường này.
-export type AppConfig = Pick<Config, "publicBaseUrl" | "adminToken" | "rateLimitMax" | "trustProxyHops">;
+export type AppConfig = Pick<
+  Config,
+  "publicBaseUrl" | "adminToken" | "rateLimitMax" | "trustProxyHops" | "appEnv" | "appVersion"
+>;
 
 type Env = Record<string, string | undefined>;
 
@@ -94,10 +100,48 @@ export function loadConfig(env: Env): Config {
 
   const rateLimitMax = integer("RATE_LIMIT_MAX", 30, 1, 1_000_000);
   const trustProxyHops = integer("TRUST_PROXY_HOPS", 0, 0, 10);
+  const appEnv = value("APP_ENV") ?? "local";
+  const appVersion = value("APP_VERSION") ?? "dev";
+  const shutdownTimeoutMs = integer("SHUTDOWN_TIMEOUT_MS", 20_000, 1, 600_000);
 
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
 
-  return { port, host, logLevel, databaseUrl, publicBaseUrl, adminToken, rateLimitMax, trustProxyHops };
+  return {
+    port,
+    host,
+    logLevel,
+    databaseUrl,
+    publicBaseUrl,
+    adminToken,
+    rateLimitMax,
+    trustProxyHops,
+    appEnv,
+    appVersion,
+    shutdownTimeoutMs,
+  };
+}
+
+// Tóm tắt cấu hình để ghi log lúc khởi động. Không có ADMIN_TOKEN và chuỗi DATABASE_URL
+// (chuỗi này chứa mật khẩu), chỉ có host, cổng và tên database.
+export function describeConfig(config: Config) {
+  const database = new URL(config.databaseUrl);
+  return {
+    port: config.port,
+    host: config.host,
+    logLevel: config.logLevel,
+    database: {
+      host: database.hostname,
+      port: Number(database.port || 5432),
+      name: decodeURIComponent(database.pathname.replace(/^\//, "")),
+    },
+    publicBaseUrl: config.publicBaseUrl,
+    adminToken: config.adminToken === "" ? "chưa đặt" : "đã đặt",
+    rateLimitMax: config.rateLimitMax,
+    trustProxyHops: config.trustProxyHops,
+    appEnv: config.appEnv,
+    appVersion: config.appVersion,
+    shutdownTimeoutMs: config.shutdownTimeoutMs,
+  };
 }

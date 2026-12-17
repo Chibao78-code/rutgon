@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, deleteLink, listLinks, type Link } from "./api";
 import { CreateLinkForm } from "./components/CreateLinkForm";
+import { Footer } from "./components/Footer";
 import { LinkTable } from "./components/LinkTable";
 
 function deleteErrorMessage(err: unknown): string {
@@ -98,6 +99,8 @@ export function App() {
         )}
         <LinkTable links={links} onDelete={(code) => void handleDelete(code)} />
       </section>
+
+      <Footer />
     </main>
   );
 }

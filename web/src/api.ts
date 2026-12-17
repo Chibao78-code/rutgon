@@ -9,6 +9,11 @@ export interface Link {
   createdAt: string;
 }
 
+export interface RuntimeConfig {
+  environment: string;
+  version: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -30,6 +35,14 @@ async function toApiError(res: Response): Promise<ApiError> {
     // body không phải JSON, giữ thông báo mặc định
   }
   return new ApiError(res.status, message);
+}
+
+export async function getConfig(): Promise<RuntimeConfig> {
+  const res = await fetch("/api/config");
+  if (!res.ok) {
+    throw await toApiError(res);
+  }
+  return (await res.json()) as RuntimeConfig;
 }
 
 export async function createLink(input: { url: string; code?: string }): Promise<Link> {
