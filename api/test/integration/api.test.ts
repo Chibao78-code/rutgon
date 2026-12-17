@@ -10,7 +10,13 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   db = await createDatabase({ migrate: true });
-  app = buildApp({ store: new PgStore(db.pool), config: testConfig() });
+  app = buildApp({
+    store: new PgStore(db.pool),
+    config: testConfig(),
+    checkDatabase: async () => {
+      await db.pool.query("SELECT 1");
+    },
+  });
 });
 
 afterAll(async () => {
@@ -19,6 +25,11 @@ afterAll(async () => {
 });
 
 describe("api với PostgreSQL thật", () => {
+  it("/ready trả 200 khi SELECT 1 chạy được", async () => {
+    const res = await app.inject({ method: "GET", url: "/ready" });
+    expect(res.statusCode).toBe(200);
+  });
+
   it("tạo link, chuyển hướng, đếm click, xóa bằng token", async () => {
     const created = await app.inject({
       method: "POST",

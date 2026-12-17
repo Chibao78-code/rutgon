@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createLink, deleteLink, listLinks } from "../src/api";
+import { ApiError, createLink, deleteLink, getConfig, listLinks } from "../src/api";
 
 const LINK = {
   code: "abc1234",
@@ -50,6 +50,19 @@ describe("createLink", () => {
   it("lỗi không có body JSON vẫn có status", async () => {
     stubFetch(new Response("Bad Gateway", { status: 502 }));
     await expect(createLink({ url: "https://example.com/" })).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe("getConfig", () => {
+  it("gọi GET /api/config và trả environment, version", async () => {
+    const fetchMock = stubFetch(jsonResponse(200, { environment: "compose", version: "abc" }));
+    await expect(getConfig()).resolves.toEqual({ environment: "compose", version: "abc" });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/config");
+  });
+
+  it("lỗi HTTP thì ném ApiError", async () => {
+    stubFetch(new Response("Bad Gateway", { status: 502 }));
+    await expect(getConfig()).rejects.toMatchObject({ status: 502 });
   });
 });
 

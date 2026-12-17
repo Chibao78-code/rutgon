@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, loadConfig } from "../../src/config.ts";
+import { ConfigError, describeConfig, loadConfig } from "../../src/config.ts";
 
 const VALID = {
   DATABASE_URL: "postgres://rutgon:mat-khau-bi-mat@localhost:5432/rutgon",
@@ -29,6 +29,9 @@ describe("loadConfig", () => {
       adminToken: "",
       rateLimitMax: 30,
       trustProxyHops: 0,
+      appEnv: "local",
+      appVersion: "dev",
+      shutdownTimeoutMs: 20000,
     });
   });
 
@@ -41,6 +44,9 @@ describe("loadConfig", () => {
       ADMIN_TOKEN: "a".repeat(16),
       RATE_LIMIT_MAX: "5",
       TRUST_PROXY_HOPS: "1",
+      APP_ENV: "compose",
+      APP_VERSION: "0f8f7e8abc",
+      SHUTDOWN_TIMEOUT_MS: "5000",
     });
     expect(config).toMatchObject({
       port: 4000,
@@ -49,6 +55,9 @@ describe("loadConfig", () => {
       adminToken: "a".repeat(16),
       rateLimitMax: 5,
       trustProxyHops: 1,
+      appEnv: "compose",
+      appVersion: "0f8f7e8abc",
+      shutdownTimeoutMs: 5000,
     });
   });
 
@@ -83,6 +92,8 @@ describe("loadConfig", () => {
     ["RATE_LIMIT_MAX", "0"],
     ["RATE_LIMIT_MAX", "1.5"],
     ["TRUST_PROXY_HOPS", "-1"],
+    ["SHUTDOWN_TIMEOUT_MS", "0"],
+    ["SHUTDOWN_TIMEOUT_MS", "abc"],
     ["DATABASE_URL", "mysql://localhost/rutgon"],
     ["PUBLIC_BASE_URL", "ftp://localhost"],
     ["PUBLIC_BASE_URL", "khong-phai-url"],
@@ -99,5 +110,25 @@ describe("loadConfig", () => {
     expect(err.variables).toEqual(["DATABASE_URL", "ADMIN_TOKEN"]);
     expect(err.message).not.toContain("mat-khau-bi-mat");
     expect(err.message).not.toContain("token-ngan");
+  });
+});
+
+describe("describeConfig", () => {
+  it("tóm tắt cấu hình để ghi log, không chứa admin token và mật khẩu database", () => {
+    const config = loadConfig({ ...VALID, ADMIN_TOKEN: "token-bi-mat-0123456789", APP_ENV: "compose" });
+    const summary = describeConfig(config);
+    expect(summary).toMatchObject({
+      appEnv: "compose",
+      adminToken: "đã đặt",
+      database: { host: "localhost", port: 5432, name: "rutgon" },
+    });
+    const text = JSON.stringify(summary);
+    expect(text).not.toContain("token-bi-mat-0123456789");
+    expect(text).not.toContain("mat-khau-bi-mat");
+    expect(text).not.toContain("postgres://");
+  });
+
+  it("ADMIN_TOKEN rỗng thì ghi chưa đặt", () => {
+    expect(describeConfig(loadConfig(VALID)).adminToken).toBe("chưa đặt");
   });
 });
