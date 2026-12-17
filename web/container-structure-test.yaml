@@ -1,0 +1,22 @@
+schemaVersion: 2.0.0
+metadataTest:
+  user: "101"
+  exposedPorts: ["8080"]
+fileExistenceTests:
+  - name: có trang build của Vite
+    path: /usr/share/nginx/html/index.html
+    shouldExist: true
+  - name: có template cấu hình nginx
+    path: /etc/nginx/templates/default.conf.template
+    shouldExist: true
+  - name: có template header bảo mật
+    path: /etc/nginx/templates/headers.inc.template
+    shouldExist: true
+  - name: không chứa mã nguồn
+    path: /usr/share/nginx/html/src
+    shouldExist: false
+fileContentTests:
+  - name: index.html không tải script từ bên ngoài
+    path: /usr/share/nginx/html/index.html
+    expectedContents: ['<div id="root"></div>']
+    excludedContents: ['src="https?://', 'href="https?://']

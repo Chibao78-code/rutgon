@@ -12,5 +12,44 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       retries: 20
+
+  # Chạy migration một lần rồi thoát. Cùng image với api, chỉ khác lệnh chạy.
+  migrate:
+    image: rutgon-api:local
+    command: ["dist/cli/migrate.js"]
+    env_file: .env.compose
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build:
+      context: ./api
+      args: { APP_VERSION: "${APP_VERSION:-local}" }
+    image: rutgon-api:local
+    env_file: .env.compose
+    depends_on:
+      # Migration lỗi thì api không khởi động.
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # Image distroless không có curl, dùng script Node.js.
+      test: ["CMD", "/nodejs/bin/node", "dist/healthcheck.js"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+      start_interval: 1s
+    # Lớn hơn SHUTDOWN_TIMEOUT_MS mặc định (20 giây), để api tự tắt xong trước khi bị kill.
+    stop_grace_period: 25s
+
+  web:
+    build: ./web
+    image: rutgon-web:local
+    # Cổng 8080 đã bị chiếm thì đặt WEB_HOST_PORT (ví dụ 58080).
+    ports: ["127.0.0.1:${WEB_HOST_PORT:-8080}:8080"]
+    environment:
+      API_UPSTREAM: http://api:3000 # tên service, không dùng localhost
+    depends_on:
+      api: { condition: service_healthy }
+
 volumes:
   pg-data:

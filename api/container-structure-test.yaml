@@ -1,0 +1,38 @@
+schemaVersion: 2.0.0
+metadataTest:
+  user: "65532:65532"
+  exposedPorts: ["3000"]
+  entrypoint: ["/nodejs/bin/node"]
+  cmd: ["dist/server.js"]
+  workdir: /app
+  envVars:
+    - key: NODE_ENV
+      value: production
+fileExistenceTests:
+  - name: có bản build
+    path: /app/dist/server.js
+    shouldExist: true
+  - name: có lệnh migration
+    path: /app/dist/cli/migrate.js
+    shouldExist: true
+  - name: có file SQL migration
+    path: /app/migrations/0001_create_links.sql
+    shouldExist: true
+  - name: có healthcheck cho compose
+    path: /app/dist/healthcheck.js
+    shouldExist: true
+  - name: có smoke test
+    path: /app/dist/smoke/run.js
+    shouldExist: true
+  - name: có package.json (type module)
+    path: /app/package.json
+    shouldExist: true
+  - name: không chứa devDependency
+    path: /app/node_modules/vitest
+    shouldExist: false
+  - name: không chứa TypeScript
+    path: /app/node_modules/typescript
+    shouldExist: false
+  - name: không chứa mã nguồn TypeScript
+    path: /app/src
+    shouldExist: false
