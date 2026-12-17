@@ -1,0 +1,5 @@
+# Thay đổi ở pipeline, Makefile, script và Dockerfile cần chủ repo xem xét
+/.github/       @Chibao78-code
+/Makefile       @Chibao78-code
+/scripts/       @Chibao78-code
+**/Dockerfile   @Chibao78-code
