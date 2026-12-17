@@ -8,5 +8,8 @@ export interface AppOptions {
 export function buildApp(options: AppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
 
+  // Liveness: chỉ trả lời process còn sống, không gọi database.
+  app.get("/health", async () => ({ status: "ok" }));
+
   return app;
 }
