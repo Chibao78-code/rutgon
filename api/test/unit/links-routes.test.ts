@@ -130,6 +130,24 @@ describe("GET /r/:code", () => {
   });
 });
 
+// Link checker, công cụ giám sát và curl -I gửi HEAD. Không ai mở link nên không được tính là click.
+describe("HEAD /r/:code", () => {
+  it("có mã thì 302 và Location đúng nhưng clicks không tăng", async () => {
+    const { app, store } = makeApp();
+    track(app);
+    await store.create({ code: "abc", url: "https://example.com/dich" });
+    const res = await app.inject({ method: "HEAD", url: "/r/abc" });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe("https://example.com/dich");
+    expect((await store.get("abc"))?.clicks).toBe(0);
+  });
+
+  it("không có mã thì 404", async () => {
+    const app = track(makeApp().app);
+    expect((await app.inject({ method: "HEAD", url: "/r/khong-co" })).statusCode).toBe(404);
+  });
+});
+
 describe("GET /api/links", () => {
   it("mặc định trả 20 dòng, mới nhất trước", async () => {
     const { app, store } = makeApp();
