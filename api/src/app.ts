@@ -1,6 +1,7 @@
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { AppConfig } from "./config.ts";
+import { errorHandler } from "./error-handler.ts";
 import { healthRoutes } from "./health.ts";
 import { linkRoutes } from "./links/routes.ts";
 import type { LinkStore } from "./links/store.ts";
@@ -30,6 +31,9 @@ export function buildApp({
     logger: logger ?? false,
     trustProxy: trustProxy(config.trustProxyHops),
   });
+
+  // Đặt trước mọi route: route nhận error handler lúc được đăng ký.
+  app.setErrorHandler(errorHandler);
 
   app.register(healthRoutes, { checkDatabase, shutdownState, readyTimeoutMs });
 

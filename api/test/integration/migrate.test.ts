@@ -74,6 +74,25 @@ describe("runMigrations", () => {
     expect(await appliedVersions(db)).toEqual(["0001_ok"]);
   });
 
+  // Lỗi cú pháp ở test trên chặn cả file ngay lúc parse, nên test đó không phân biệt được runner có
+  // transaction hay không. File dưới đây chạy được, rồi câu INSERT của runner bị trùng khóa (23505).
+  // Chỉ transaction tường minh mới rollback được bảng mà file đã tạo.
+  it("ghi schema_migrations lỗi thì rollback cả SQL của file", async () => {
+    const db = await freshDatabase();
+    const dir = await mkdtemp(join(tmpdir(), "rutgon-migrations-"));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, "0001_tu_ghi.sql"),
+      "CREATE TABLE half_done (id int);\nINSERT INTO schema_migrations (version) VALUES ('0001_tu_ghi');\n",
+    );
+
+    const error = await runMigrations(db.pool, dir).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(MigrationError);
+    expect((error as MigrationError).version).toBe("0001_tu_ghi");
+    expect(await tableExists(db, "half_done")).toBe(false);
+    expect(await appliedVersions(db)).toEqual([]);
+  });
+
   it("bỏ qua file không theo mẫu NNNN_<ten>.sql", async () => {
     const db = await freshDatabase();
     const dir = await mkdtemp(join(tmpdir(), "rutgon-migrations-"));

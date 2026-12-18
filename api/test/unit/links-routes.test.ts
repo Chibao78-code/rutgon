@@ -130,6 +130,24 @@ describe("GET /r/:code", () => {
   });
 });
 
+// Link checker, công cụ giám sát và curl -I gửi HEAD. Không ai mở link nên không được tính là click.
+describe("HEAD /r/:code", () => {
+  it("có mã thì 302 và Location đúng nhưng clicks không tăng", async () => {
+    const { app, store } = makeApp();
+    track(app);
+    await store.create({ code: "abc", url: "https://example.com/dich" });
+    const res = await app.inject({ method: "HEAD", url: "/r/abc" });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe("https://example.com/dich");
+    expect((await store.get("abc"))?.clicks).toBe(0);
+  });
+
+  it("không có mã thì 404", async () => {
+    const app = track(makeApp().app);
+    expect((await app.inject({ method: "HEAD", url: "/r/khong-co" })).statusCode).toBe(404);
+  });
+});
+
 describe("GET /api/links", () => {
   it("mặc định trả 20 dòng, mới nhất trước", async () => {
     const { app, store } = makeApp();
@@ -262,5 +280,12 @@ describe("rate limit sau proxy", () => {
     const app = track(makeApp({ config: { rateLimitMax: 1, trustProxyHops: 1 } }).app);
     expect((await fromProxy(app, "198.51.100.1", "203.0.113.9")).statusCode).toBe(201);
     expect((await fromProxy(app, "198.51.100.2", "203.0.113.9")).statusCode).toBe(429);
+  });
+
+  // Proxy ghi IP mà nó thấy (198.51.100.1) vào cuối header. Phần bên trái do client tự ghi để lách rate limit.
+  it("TRUST_PROXY_HOPS=1: bỏ qua giá trị client tự ghi ở bên trái X-Forwarded-For", async () => {
+    const app = track(makeApp({ config: { rateLimitMax: 1, trustProxyHops: 1 } }).app);
+    expect((await fromProxy(app, "1.1.1.1, 198.51.100.1")).statusCode).toBe(201);
+    expect((await fromProxy(app, "2.2.2.2, 198.51.100.1")).statusCode).toBe(429);
   });
 });

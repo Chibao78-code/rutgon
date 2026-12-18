@@ -158,3 +158,30 @@ All files        |   97.43 |    93.82 |     100 |   97.33 |
    - Cách đã làm (`api/src/trust-proxy.ts`): vẫn đọc `TRUST_PROXY_HOPS`, nhưng truyền cho Fastify một hàm tin tối đa N proxy, và mỗi proxy phải có địa chỉ nội bộ (loopback, 10/8, 172.16/12, 192.168/16, link-local, IPv6 ULA). nginx trong compose, Envoy Gateway trên kind và ALB trong VPC đều có địa chỉ nội bộ. Test: kết nối đến từ IP public (`203.0.113.9`) thì header bị bỏ qua.
    - Phương án khác: (a) đổi biến thành danh sách CIDR tin cậy (ví dụ `TRUST_PROXY=10.0.0.0/8`), chặt hơn nhưng phải đổi đặc tả và các task sau; (b) giữ như hiện tại. Đề xuất: giữ như hiện tại, vì tên biến và giá trị trong plan (0 khi không có proxy, 1 cho compose và Kubernetes) không đổi.
 2. **Thêm biến `POSTGRES_HOST_PORT` vào `compose.yaml`** (mặc định 5432) để chạy được khi cổng 5432 đã có chương trình khác dùng. Không ảnh hưởng Task 3, vì trong mạng compose api gọi `postgres:5432`.
+
+## Sửa lỗi sau review (18/12/2026)
+
+Review code Task 1 và Task 2 không có lỗi Blocker hay Major, có 4 lỗi Minor. Cả 4 sửa trên branch này, test viết trước.
+
+| # | Lỗi | Test mới | Bằng chứng test bắt được lỗi | Cách sửa |
+|---|---|---|---|---|
+| 1 | `HEAD /r/:code` cũng tăng `clicks`. Fastify tự sinh route HEAD từ route GET, dùng chung handler | `links-routes.test.ts` > `HEAD /r/:code` (2 test) | Trước khi sửa: `expected 1 to be +0` | `routes.ts`: GET có `exposeHeadRoute: false`. Route HEAD riêng dùng `store.get()`, trả 302 nhưng không đếm click |
+| 2 | Lỗi 5xx trả nguyên `message` và `code` của pg cho client | `error-handler.test.ts` (5 test) | Trước khi sửa, body là `{"code":"ECONNREFUSED","error":"Internal Server Error","message":"connect ECONNREFUSED 10.0.0.5:5432","statusCode":500}` | `error-handler.ts`, gắn bằng `app.setErrorHandler`. Lỗi từ 500 trở lên: ghi log đầy đủ, client nhận `{"statusCode":500,"error":"Internal Server Error","message":"Có lỗi xảy ra, thử lại sau"}`. Lỗi 4xx đi tiếp vào error handler mặc định, nên thông báo 400 của schema và header `retry-after` của 429 giữ nguyên (có test) |
+| 3 | Test rollback migration không phân biệt runner có transaction hay không, vì lỗi cú pháp chặn cả file ngay lúc parse | `migrate.test.ts` > `ghi schema_migrations lỗi thì rollback cả SQL của file` | Cố ý bỏ `BEGIN`, `COMMIT`, `ROLLBACK` trong `migrate.ts`: test mới đỏ, test lỗi cú pháp cũ vẫn xanh | Chỉ thêm test, code đã đúng |
+| 4 | Thiếu test chống giả `X-Forwarded-For`, `isPrivateAddress` chưa có test riêng | `links-routes.test.ts` > `bỏ qua giá trị client tự ghi ở bên trái X-Forwarded-For`, `trust-proxy.test.ts` (24 test) | Cố ý đổi hàm trust thành "hop đầu nội bộ thì tin cả chuỗi": chỉ test mới đỏ, các test proxy cũ vẫn xanh | Chỉ thêm test, code đã đúng |
+
+Commit: `6f45ec4` (test đỏ), `0634626` (sửa), `fdb7251` (test khóa hành vi của migration và proxy).
+
+Thêm một lần cố ý cài lỗi không làm test đỏ: bỏ đoạn xử lý tiền tố `::ffff:` trong `isPrivateAddress`. Lý do: `BlockList` của Node.js v26.15.0 tự khớp địa chỉ IPv4-mapped với dải IPv4. Chạy thử: `::ffff:10.0.0.5 -> true`, `::FFFF:192.168.0.1 -> true`, `::ffff:8.8.8.8 -> false`. Đoạn code đó thừa nhưng vô hại, giữ lại.
+
+Hành vi mới chưa có trong plan: `HEAD /r/:code` trả 302 như GET nhưng không tăng `clicks`. Cần thêm vào handoff mục 10.4.
+
+Kết quả sau khi sửa (Windows, `npm.cmd`, Node.js v26.15.0, Docker Desktop 29.10.2):
+
+| Kiểm tra | Kết quả |
+|---|---|
+| api lint, typecheck, build | Mã thoát 0 |
+| api unit test | `Test Files 8 passed (8)`, `Tests 114 passed (114)` (trước là 82) |
+| api integration test, chạy 3 lần liền | Cả 3 lần `Test Files 3 passed (3)`, `Tests 16 passed (16)` (trước là 15) |
+| api coverage | Statements 98,24%, branches 95,69%, functions 100%, lines 98,18% (trước: lines 97,33%, branches 93,82%) |
+| web lint, typecheck, test, build | Mã thoát 0, `Tests 17 passed (17)` |
