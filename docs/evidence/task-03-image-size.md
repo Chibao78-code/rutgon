@@ -158,3 +158,34 @@ GET http://localhost:5173/r/<code>     HTTP/1.1 302 Found, location: https://exa
 - Healthcheck của api thêm `start_period: 20s` và `start_interval: 1s`, để `up --wait` không phải chờ 10 giây cho lần kiểm đầu tiên.
 - `/ready` có thời gian chờ 2 giây cho `SELECT 1`, và pool PostgreSQL có `connectionTimeoutMillis: 5000`, để request không treo khi database không trả lời.
 - `.env.compose` tạo từ Task 2 thiếu các biến mới. Ai đã chạy Task 2 thì xóa `.env.compose` để `make env` tạo lại từ file mẫu.
+
+## Kiểm lại sau khi gộp bản sửa của Task 2 (18/12/2026)
+
+Branch này đã gộp 4 bản sửa sau review của Task 2 (merge commit `4e856c6`). Xung đột duy nhất ở `api/src/app.ts`: giữ `healthRoutes` và `/api/config` của Task 3, thêm `app.setErrorHandler(errorHandler)` trước mọi route.
+
+Unit test và build chạy trên Windows bằng `npm.cmd`:
+
+| Kiểm tra | Kết quả |
+|---|---|
+| api lint, typecheck, build | Mã thoát 0 |
+| api unit test | `Test Files 12 passed (12)`, `Tests 135 passed (135)` |
+| api integration test | `Test Files 3 passed (3)`, `Tests 17 passed (17)` |
+| api coverage | Statements 95,91%, branches 89,47%, functions 98,33%, lines 96,09% |
+| web lint, typecheck, test, build | Mã thoát 0, `Tests 22 passed (22)` |
+
+Chạy cả hệ bằng compose: build lại cả 2 image, đặt `APP_VERSION` bằng SHA của merge commit, `WEB_HOST_PORT=58080`, `POSTGRES_HOST_PORT=55432`.
+
+```
+docker compose up -d --build --wait                  exit 0 (19 giây), postgres, api, web Healthy
+smoke test chế độ ghi                                8 bước PASS
+HEAD http://127.0.0.1:58080/r/<code>                 302, location=https://example.com/kiem-tra-head
+clicks sau HEAD                                      0
+GET  http://127.0.0.1:58080/r/<code>                 302, location=https://example.com/kiem-tra-head
+clicks sau GET                                       1
+docker compose stop postgres, GET /api/links         HTTP 500 {"statusCode":500,"error":"Internal Server Error","message":"Có lỗi xảy ra, thử lại sau"}
+log của api cùng lúc                                 msg "Lỗi không xử lý được", err.message "Connection terminated due to connection timeout: ..."
+docker compose start postgres, smoke chỉ đọc         4 bước PASS
+GET /api/config                                      {"environment":"compose","version":"4e856c68a1f15552b736114949cfd9e89ebbcb0b"}
+```
+
+Link thử đã xóa bằng admin token (204), stack đã dừng bằng `docker compose stop`.
