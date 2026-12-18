@@ -124,11 +124,21 @@ export async function linkRoutes(app: FastifyInstance, { store, config }: LinkRo
   });
 
   // 302 chứ không 301: trình duyệt cache 301 nên lần sau không gọi lại server và không đếm được click.
-  app.get<{ Params: CodeParams }>("/r/:code", async (request, reply) => {
+  // Chỉ GET đếm click. Tắt route HEAD mà Fastify tự sinh từ GET (dùng chung handler, nên cũng đếm click).
+  app.get<{ Params: CodeParams }>("/r/:code", { exposeHeadRoute: false }, async (request, reply) => {
     const url = await store.resolve(request.params.code);
     if (url === null) {
       return fail(reply, 404, "Not Found", "Không có link này");
     }
     return reply.redirect(url, 302);
+  });
+
+  // HEAD (link checker, công cụ giám sát, curl -I) nhận cùng 302 nhưng không tăng clicks.
+  app.head<{ Params: CodeParams }>("/r/:code", async (request, reply) => {
+    const link = await store.get(request.params.code);
+    if (!link) {
+      return fail(reply, 404, "Not Found", "Không có link này");
+    }
+    return reply.redirect(link.url, 302);
   });
 }
