@@ -281,4 +281,11 @@ describe("rate limit sau proxy", () => {
     expect((await fromProxy(app, "198.51.100.1", "203.0.113.9")).statusCode).toBe(201);
     expect((await fromProxy(app, "198.51.100.2", "203.0.113.9")).statusCode).toBe(429);
   });
+
+  // Proxy ghi IP mà nó thấy (198.51.100.1) vào cuối header. Phần bên trái do client tự ghi để lách rate limit.
+  it("TRUST_PROXY_HOPS=1: bỏ qua giá trị client tự ghi ở bên trái X-Forwarded-For", async () => {
+    const app = track(makeApp({ config: { rateLimitMax: 1, trustProxyHops: 1 } }).app);
+    expect((await fromProxy(app, "1.1.1.1, 198.51.100.1")).statusCode).toBe(201);
+    expect((await fromProxy(app, "2.2.2.2, 198.51.100.1")).statusCode).toBe(429);
+  });
 });
